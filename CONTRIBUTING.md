@@ -19,9 +19,11 @@ npm install
 ## Before you open a PR
 
 ```bash
-npm run lint     # ESLint — must pass (warnings are OK, errors fail CI)
-npm test         # Vitest unit tests
-npm run build    # production build must succeed
+npm run lint       # ESLint — must pass (warnings are OK, errors fail CI)
+npm run typecheck  # tsc --noEmit — vite/esbuild does NOT type-check, this is the only gate that does
+npm test           # Vitest unit tests
+npm run build      # production build must succeed
+npm run audit:ci   # dependency vulnerability gate (scripts/audit-ci.mjs)
 ```
 
 ## Pull requests

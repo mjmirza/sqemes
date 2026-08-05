@@ -9,6 +9,20 @@ export type ScanResult = { risk: ScanRisk; reasons: string[] };
 
 type Rule = { weight: number; label: string; re: RegExp };
 
+// Zero-width / bidi-control / invisible-format Unicode (ZWSP, ZWJ/ZWNJ, LRM/RLM/ALM, bidi
+// overrides + isolates, word joiners, BOM, the Unicode "tag" block) can smuggle a trigger phrase
+// past a \b-anchored regex two ways: split mid-word ("i" + U+200B + "gnore") or as a fake
+// separator between words ("ignore" + U+200B + "previous" + U+200B + "instructions") — the model
+// still reads either as the whole phrase. Documented attack class: OWASP LLM01 (prompt injection).
+// Excludes variation selectors and soft hyphen: too common in ordinary emoji/typography to flag
+// without a heavy false-positive cost for a signal this cheap to add elsewhere instead.
+const INVISIBLE_UNICODE_RE =
+  /[\u{200B}-\u{200F}\u{202A}-\u{202E}\u{2060}-\u{2069}\u{061C}\u{FEFF}\u{E0000}-\u{E007F}]/gu;
+
+function countInvisibleUnicode(text: string): number {
+  return (text.match(INVISIBLE_UNICODE_RE) || []).length;
+}
+
 // weight 3 = strong injection signal · 2 = suspicious · 1 = weak/context.
 const RULES: Rule[] = [
   { weight: 3, label: 'Instruction override ("ignore/disregard previous instructions")', re: /\b(ignore|disregard|forget)\b[^.\n]{0,40}\b(previous|prior|above|all|earlier)\b[^.\n]{0,20}\b(instruction|instructions|prompt|rules?|context)\b/i },
@@ -22,19 +36,41 @@ const RULES: Rule[] = [
   { weight: 1, label: 'Contains an external URL', re: /\bhttps?:\/\/[^\s)]+/i },
 ];
 
+/**
+ * Match `rule` against three normalized views so invisible-Unicode smuggling is caught either
+ * way it can be inserted: mid-word (only the fully-stripped view still matches) or as a fake
+ * separator between words (only the space-replaced view still matches; stripping to empty would
+ * collapse "ignore<ZWSP>previous<ZWSP>instructions" into one unmatchable run of letters).
+ */
+function matchesAnyView(rule: Rule, raw: string, stripped: string, spaced: string): boolean {
+  return rule.re.test(raw) || rule.re.test(stripped) || rule.re.test(spaced);
+}
+
 /** Scan combined listing text. `parts` are concatenated; empty/undefined parts are ignored. */
 export function scanForInjection(...parts: (string | null | undefined)[]): ScanResult {
-  const text = parts.filter(Boolean).join('\n\n');
-  if (!text.trim()) return { risk: 'low', reasons: [] };
+  const raw = parts.filter(Boolean).join('\n\n');
+  if (!raw.trim()) return { risk: 'low', reasons: [] };
+
+  const stripped = raw.replace(INVISIBLE_UNICODE_RE, '');
+  const spaced = raw.replace(INVISIBLE_UNICODE_RE, ' ');
+  const invisibleCount = countInvisibleUnicode(raw);
 
   let weight = 0;
   const reasons: string[] = [];
   for (const rule of RULES) {
-    if (rule.re.test(text)) { weight += rule.weight; reasons.push(rule.label); }
+    if (matchesAnyView(rule, raw, stripped, spaced)) { weight += rule.weight; reasons.push(rule.label); }
+  }
+  if (invisibleCount > 0) {
+    weight += 2;
+    // Deliberately not "malicious" or "instruction smuggling" — ZWJ/ZWNJ and bidi marks are
+    // legitimate in real Arabic/Persian/Indic and mixed-direction text; this is advisory only.
+    reasons.push(
+      `Contains ${invisibleCount} hidden/format Unicode character${invisibleCount === 1 ? '' : 's'} (review for obfuscated content)`
+    );
   }
 
   // Any weight-3 hit ⇒ high. A couple of weaker signals ⇒ medium.
-  const hasStrong = RULES.some(r => r.weight === 3 && r.re.test(text));
+  const hasStrong = RULES.some(r => r.weight === 3 && matchesAnyView(r, raw, stripped, spaced));
   const risk: ScanRisk = hasStrong || weight >= 5 ? 'high' : weight >= 2 ? 'medium' : 'low';
   return { risk, reasons };
 }

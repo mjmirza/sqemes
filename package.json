@@ -17,11 +17,13 @@
     "local:logs": "bash scripts/local-stack.sh logs",
     "lint": "eslint . --ext .ts,.tsx",
     "lint:fix": "eslint . --ext .ts,.tsx --fix",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,css}\"",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "audit:ci": "node scripts/audit-ci.mjs"
   },
   "dependencies": {
     "@sentry/react": "^10.63.0",
