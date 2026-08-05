@@ -124,6 +124,30 @@ export interface Prompt {
   brandConfig?: AssistantBrandConfig;
 }
 
+/**
+ * SQEM-192 — a snapshot of a Prompt's content just BEFORE a content-changing edit.
+ * `versionNumber` is monotonic per prompt, starting at 1. The prompt's CURRENT state
+ * is never itself a row here; it always lives in `prompts`. `changedBy` is who made
+ * the edit that produced this snapshot, not the prompt's original author.
+ */
+export interface PromptVersion {
+  id: string;
+  promptId: string;
+  versionNumber: number;
+  title: string;
+  description: string;
+  tag: string | null;
+  variables: Variable[];
+  content: string;
+  systemInstruction?: string;
+  contextFileIds: string[];
+  skillIds: string[];
+  model?: string;
+  brandConfig?: AssistantBrandConfig;
+  changedBy: string | null;
+  createdAt: string;
+}
+
 export interface WorkspaceFile {
   id: string;
   workspaceId: string;

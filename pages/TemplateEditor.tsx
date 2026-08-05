@@ -17,6 +17,7 @@ import { TagPicker } from '../components/TagPicker';
 import { UploadFileModal } from '../components/UploadFileModal';
 import { BrandVoiceForm } from '../components/BrandVoiceForm';
 import { TemplateAccessControl, rolesToAccessValue, accessToValue, accessValueToAccess, type TemplateAccessValue } from '../components/TemplateAccessControl';
+import { PromptVersionHistory } from '../components/PromptVersionHistory';
 import { fetchTemplateAccess, setTemplateAccess } from '../lib/api/templateAccess';
 import { compileAssistantInstruction, defaultBrandConfig } from '../lib/compileBrandVoice';
 import EditorTestPanel from '../components/EditorTestPanel';
@@ -668,6 +669,26 @@ Output only the refined prompt text, with no surrounding explanation or commenta
             {/* Access (SQEM-142) — workspace templates only; Cloud-only feature (SQEM-170) */}
             {!isLibrary && canEdit && !IS_SELF_HOSTED && (
               <TemplateAccessControl value={access} onChange={v => { setAccess(v); setIsDirty(true); }} members={workspace?.members} />
+            )}
+
+            {/* Version History (SQEM-192) — workspace templates only, and only once the prompt
+                actually exists (an unsaved new prompt has no history yet). Visible to anyone who
+                can see this template; restoring is gated to admins/editors, same as canEdit. */}
+            {!isLibrary && id && (
+              <PromptVersionHistory
+                promptId={id}
+                canRestore={canEdit}
+                isDirty={isDirty}
+                onRestored={restored => {
+                  // restorePromptVersion's RPC already returns the full restored row —
+                  // no second fetchPromptDetail round trip, so a restore that succeeded
+                  // server-side can never show as failed here because a follow-up read
+                  // happened to fail.
+                  setFormData(restored);
+                  setIsDirty(false);
+                  showToast(`Restored "${restored.title}"`, 'success');
+                }}
+              />
             )}
 
             {/* Context Files — workspace templates only */}

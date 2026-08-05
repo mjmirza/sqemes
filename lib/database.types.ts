@@ -306,6 +306,63 @@ export type Database = {
         };
         Relationships: [];
       };
+      prompt_versions: {
+        Row: {
+          id: string;
+          prompt_id: string;
+          version_number: number;
+          title: string;
+          description: string;
+          tag: string | null;
+          variables: Json;
+          content: string;
+          steps: Json;
+          system_instruction: string | null;
+          context_file_ids: string[];
+          skill_ids: string[];
+          model: string | null;
+          brand_config: Json | null;
+          changed_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          prompt_id: string;
+          version_number: number;
+          title: string;
+          description?: string;
+          tag?: string | null;
+          variables?: Json;
+          content?: string;
+          steps?: Json;
+          system_instruction?: string | null;
+          context_file_ids?: string[];
+          skill_ids?: string[];
+          model?: string | null;
+          brand_config?: Json | null;
+          changed_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          prompt_id?: string;
+          version_number?: number;
+          title?: string;
+          description?: string;
+          tag?: string | null;
+          variables?: Json;
+          content?: string;
+          steps?: Json;
+          system_instruction?: string | null;
+          context_file_ids?: string[];
+          skill_ids?: string[];
+          model?: string | null;
+          brand_config?: Json | null;
+          changed_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       invitations: {
         Row: {
           id: string;
@@ -558,6 +615,37 @@ export type Database = {
       is_sqemes_admin: {
         Args: Record<string, never>;
         Returns: boolean;
+      };
+      restore_prompt_version: {
+        Args: { p_prompt_id: string; p_version_id: string };
+        // Mirrors the prompts table's real columns (`tag: string | null`, singular; see
+        // lib/api/prompts.ts's PromptRow), not the pre-existing, stale `tags: string[]`
+        // shape this file's own `prompts.Row` entry carries. Also includes brand_config,
+        // which the RPC's `select *` / `returning *` genuinely returns and the app-layer
+        // mapper (rowToPrompt) reads (adversarial review, SQEM-192).
+        Returns: {
+          id: string;
+          workspace_id: string;
+          kind: string;
+          title: string;
+          description: string;
+          tag: string | null;
+          variables: Json;
+          steps: Json;
+          content: string;
+          system_instruction: string | null;
+          context_file_ids: string[];
+          skill_ids: string[];
+          model: string | null;
+          brand_config: Json | null;
+          created_by: string | null;
+          usage_count: number;
+          is_favorite: boolean;
+          published: boolean;
+          source_template_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
       };
     };
     Enums: {
